@@ -1,9 +1,16 @@
 # Changes
 
+## Changes in 1.19.1 (2026-12-11)
+
+`int()` now truncates a number towards zero instead of rounding it down:
+`int(-4.2)` returns `-4` instead of `-5`. This now matches the behaviour of
+the Python and Java implementations.
+
+
 ## Changes in 1.19.0 (2025-07-14)
 
-`str()` output for colors now no longer uses the `rgba()` format for color
-that have an alpha channel.
+`str()` output for colors now no longer uses the `rgba()` format for colors
+that have an alpha channel, but `#rgba` (or `#rrggbbaa`) notattion.
 
 Added the following methods to `str`: `isdigit()`, `isasciidigit()`,
 `removesuffix()` and `removeprefix()`.

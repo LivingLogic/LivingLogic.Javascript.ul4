@@ -3675,7 +3675,7 @@ class IntType extends Type
 				return result;
 			}
 			else if (typeof(obj) === "number")
-				return Math.floor(obj);
+				return Math.trunc(obj);
 			else if (obj === true)
 				return 1;
 			else if (obj === false)
