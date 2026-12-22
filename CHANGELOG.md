@@ -1,5 +1,19 @@
 # Changes
 
+## Changes in 1.20.0 (2026-12-26)
+
+Add the function `super(obj)`, which gives a template that overrides another
+template access to the overridden one: `super(obj)` returns what the method
+`[ul4.symbols.super](template)` of `obj` returns for the template that is
+currently executing (for a nested template its outermost template). For
+objects without such a method the call fails.
+
+A `<?render?>` tag that isn't the first thing in its line no longer outputs
+the indentations of the `<?render?>` tags that are currently executing in
+front of the output of the rendered template (i.e. in the middle of the
+line). Only the following lines of this output are indented.
+
+
 ## Changes in 1.19.1 (2026-12-11)
 
 `int()` now truncates a number towards zero instead of rounding it down:
