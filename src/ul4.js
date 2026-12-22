@@ -93,6 +93,8 @@ export let symbols = {
 	rfloordiv: Symbol.for("ul4.rfloordiv"),
 	// Get an attribute of an object via UL4
 	getattr: Symbol.for("ul4.getattr"),
+	// Return the view of an object for a template via UL4s `super()` function
+	super: Symbol.for("ul4.super"),
 	// Set an attribute of an object via UL4
 	setattr: Symbol.for("ul4.setattr"),
 	// Get an item of a container object via UL4s `[]` operator
@@ -2607,6 +2609,29 @@ export function _dir(obj)
 	return _type(obj).dir();
 };
 
+// Return the view of the object `obj` for the template that is currently executing.
+//
+// UL4 itself doesn't know how an object finds the templates that are available
+// as its attributes. An object that searches for them in several places (so that
+// a template found in one place overrides a template with the same name in a later
+// place) can implement the method `[symbols.super](template)`, to give the
+// overriding template access to the overridden one. `template` is the template
+// that called `super` (for a call from a nested template its outermost template),
+// and the method should return a view of the object whose attributes are only
+// searched in the places that come after the place where `template` has been found.
+export function _super(context, obj)
+{
+	if (obj === null || obj === undefined || typeof(obj[symbols.super]) !== "function")
+		throw new TypeError("super(" + _type(obj).fullname() + ") not supported");
+	let template = context.template;
+	if (template !== null)
+	{
+		while (template.parenttemplate !== null)
+			template = template.parenttemplate;
+	}
+	return obj[symbols.super](template);
+};
+
 // Return whether any of the items in `iterable` are true
 export function _any(iterable)
 {
@@ -4890,8 +4915,13 @@ export class Context
 		this.vars = vars || {};
 		this.globals = _extend(builtins, globals || {});
 		this.indents = [];
+		// `indentskip.value` is the number of entries at the start of `indents` that the next `IndentAST` must not output (see `RenderAST._handle_eval`).
+		// This is an object, so that all clones of the `Context` share the value.
+		this.indentskip = {value: 0};
 		this.escapes = [];
 		this._output = new StringStream();
+		// The template that is currently executing
+		this.template = null;
 	}
 
 	/* Return a clone of the `Context`, but with a fresh empty `vars` objects that inherits from the previous one.
@@ -4931,8 +4961,18 @@ export class Context
 		return context;
 	}
 
+	/* Return a clone of the `Context` for executing the template `template` with the local variables `vars` */
+	replacetemplate(template, vars)
+	{
+		let context = Object.create(this);
+		context.template = template;
+		context.vars = vars;
+		return context;
+	}
+
 	write(value)
 	{
+		this.indentskip.value = 0;
 		this._output.write(value);
 	}
 
@@ -5452,8 +5492,9 @@ export class IndentAST extends TextAST
 
 	_eval(context)
 	{
-		for (let indent of context.indents)
-			context.write(indent);
+		// The first write resets the number of indentations to skip, so the loop starts with a copy of it
+		for (let i = context.indentskip.value; i < context.indents.length; ++i)
+			context.write(context.indents[i]);
 		context.write(this.text);
 	}
 
@@ -7303,6 +7344,20 @@ export class RenderAST extends CallAST
 		this._dont_print_object(context, obj);
 	}
 
+	/* Render the object with the indentation of this tag.
+	 *
+	 * The indentations of all `<?render?>` tags that are currently executing
+	 * are on the stack `context.indents`, and every `IndentAST` in the
+	 * rendered template outputs all of them, so each line of the output is
+	 * indented.
+	 *
+	 * This must not happen for a tag that has no indentation of its own, i.e.
+	 * one that isn't the first thing in its line: The output of the rendered
+	 * template continues the current line, so the indentations on the stack
+	 * have been output already. `context.indentskip` tells `IndentAST` how many
+	 * of them to skip. As this only applies to the first line, any output
+	 * resets it (see `Context.write`).
+	 */
 	_handle_eval(context)
 	{
 		let localcontext = context.withindent(this.indent !== null ? this.indent.text : null);
@@ -7315,7 +7370,18 @@ export class RenderAST extends CallAST
 		{
 			if (_object_is_renderable(obj))
 			{
-				this._real_render_object(localcontext, obj, args, kwargs);
+				if (this.indent !== null)
+					this._real_render_object(localcontext, obj, args, kwargs);
+				else
+				{
+					let indentskip = localcontext.indentskip;
+					let oldindentskip = indentskip.value;
+					indentskip.value = localcontext.indents.length;
+					this._real_render_object(localcontext, obj, args, kwargs);
+					// If nothing has been output, we're where we were before
+					if (indentskip.value)
+						indentskip.value = oldindentskip;
+				}
 			}
 			else
 			{
@@ -8186,7 +8252,7 @@ export class Template extends BlockAST
 
 	_renderbound(context, vars)
 	{
-		let localcontext = context.replacevars(vars);
+		let localcontext = context.replacetemplate(this, vars);
 		try
 		{
 			BlockAST.prototype._eval.call(this, localcontext);
@@ -8231,7 +8297,7 @@ export class Template extends BlockAST
 
 	_callbound(context, vars)
 	{
-		let localcontext = context.replacevars(vars);
+		let localcontext = context.replacetemplate(this, vars);
 		// Ignore normal output from the template
 		localcontext._output = new NullStream();
 		try
@@ -9417,6 +9483,7 @@ expose(_zip, ["iterables", "*"], {name: "zip"});
 expose(_getattr, ["obj", "p", "attrname", "p", "default", "p=", null], {name: "getattr"});
 expose(_hasattr, ["obj", "p", "attrname", "p"], {name: "hasattr"});
 expose(_dir, ["obj", "p"], {name: "dir"});
+expose(_super, ["obj", "p"], {name: "super", needscontext: true});
 expose(_isundefined, ["obj", "p"], {name: "isundefined"});
 expose(_isdefined, ["obj", "p"], {name: "isdefined"});
 expose(_isnone, ["obj", "p"], {name: "isnone"});
@@ -10973,6 +11040,7 @@ export let builtins = {
 	getattr: _getattr,
 	hasattr: _hasattr,
 	dir: _dir,
+	super: _super,
 	isundefined: _isundefined,
 	isdefined: _isdefined,
 	isnone: _isnone,
