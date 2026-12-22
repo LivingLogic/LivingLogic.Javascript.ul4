@@ -1,6 +1,6 @@
 # Changes
 
-## Changes in 1.20.0 (2026-12-26)
+## Changes in 1.20.0 (2026-12-22)
 
 Add the function `super(obj)`, which gives a template that overrides another
 template access to the overridden one: `super(obj)` returns what the method
