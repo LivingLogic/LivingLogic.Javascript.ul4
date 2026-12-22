@@ -33,7 +33,14 @@ pytest -v -l test/test_ul4.py -m 'js'
 
 	(using the correct version number).
 
-2. Bump the version number in `package.json`. Since the version number is
+2.	In `CHANGELOG.md` replace the heading `## Changes in HEAD` with the
+	version number and the release date:
+
+	```
+	## Changes in x.y.z (YYYY-MM-DD)
+	```
+
+3. Bump the version number in `package.json`. Since the version number is
 	incorporated into the generated source and the generated source is checked
 	in, you have to build the release files, after you update the version number
 	like this:
@@ -45,9 +52,9 @@ pytest -v -l test/test_ul4.py -m 'js'
 	This should rebuild `dist/umd/ul4.js`, `dist/umd/ul4.js.map`,
 	`dist/esm/ul4.js` and `dist/esm/ul4.js.map`.
 
-3. Check in the resulting changes.
+4. Check in the resulting changes.
 
-4.	Close the release branch with the following command:
+5.	Close the release branch with the following command:
 
 	```
 	git flow release finish x.y.z
@@ -55,7 +62,7 @@ pytest -v -l test/test_ul4.py -m 'js'
 
 	(using the same version number that you used in step 1).
 
-5.	Push all changes to the internal Gitlab instance with:
+6.	Push all changes to the internal Gitlab instance with:
 
 	```
 	git push --all
